@@ -31,11 +31,15 @@ jobs:
           nmake release
 
       - name: Package OpenRGB
-        shell: cmd
+        shell: pwsh
         run: |
-          mkdir dist
-          copy release\OpenRGB.exe dist\
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Get-ChildItem -Path "dependencies" -Recurse -Include "hidapi-hotplug.dll","libusb-1.0.dll","PawnIOLib.dll" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch "x86|MS32|Win32" } | Copy-Item -Destination "dist\" -Force
+          Get-ChildItem -Path "." -Filter "*.dll" -ErrorAction SilentlyContinue | Copy-Item -Destination "dist\" -Force
+          Get-ChildItem -Path "release" -Filter "*.dll" -ErrorAction SilentlyContinue | Copy-Item -Destination "dist\" -Force
+          Copy-Item -Path "release\OpenRGB.exe" -Destination "dist\" -Force
           windeployqt --release --no-translations dist\OpenRGB.exe
+          Get-ChildItem -Path "dist"
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
