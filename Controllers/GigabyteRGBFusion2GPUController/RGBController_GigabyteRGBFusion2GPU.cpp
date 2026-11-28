@@ -119,39 +119,41 @@ RGBController_RGBFusion2GPU::RGBController_RGBFusion2GPU(RGBFusion2GPUController
     Wave.brightness                 = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
     modes.push_back(Wave);
 
-    auto add_multi_mode = [&](const std::string& m_name, int m_value)
-    {
-        mode m;
-        m.name                      = m_name;
-        m.value                     = m_value;
-        m.flags                     = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_MODE_SPECIFIC_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
-        m.speed_min                 = RGB_FUSION2_GPU_SPEED_SLOWEST;
-        m.speed_max                 = RGB_FUSION2_GPU_SPEED_FASTEST;
-        m.speed                     = RGB_FUSION2_GPU_SPEED_NORMAL;
-        m.color_mode                = MODE_COLORS_MODE_SPECIFIC;
-        m.colors_min                = 1;
-        m.colors_max                = 8;
-        m.colors.resize(2);
-        m.colors[0]                 = ToRGBColor(255, 0, 0);
-        m.colors[1]                 = ToRGBColor(0, 255, 0);
-        m.brightness_min            = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-        m.brightness_max            = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-        m.brightness                = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-        modes.push_back(m);
-    };
+    mode Shift;
+    Shift.name                      = "Color Shift";
+    Shift.value                     = RGB_FUSION2_GPU_MODE_COLOR_SHIFT;
+    Shift.flags                     = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_MODE_SPECIFIC_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
+    Shift.speed_min                 = RGB_FUSION2_GPU_SPEED_SLOWEST;
+    Shift.speed_max                 = RGB_FUSION2_GPU_SPEED_FASTEST;
+    Shift.speed                     = RGB_FUSION2_GPU_SPEED_NORMAL;
+    Shift.color_mode                = MODE_COLORS_MODE_SPECIFIC;
+    Shift.colors_min                = 1;
+    Shift.colors_max                = 8;
+    Shift.colors.resize(2);
+    Shift.colors[0]                 = ToRGBColor(255, 0, 0);
+    Shift.colors[1]                 = ToRGBColor(0, 255, 0);
+    Shift.brightness_min            = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
+    Shift.brightness_max            = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
+    Shift.brightness                = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
+    modes.push_back(Shift);
 
-    add_multi_mode("Color Shift",               RGB_FUSION2_GPU_MODE_COLOR_SHIFT);
-    add_multi_mode("Dazzle / Tricolor",         RGB_FUSION2_GPU_MODE_TRICOLOR);
-    add_multi_mode("Dazzle (Exact Count)",      RGB_FUSION2_GPU_MODE_TRICOLOR_EXACT);
-    add_multi_mode("Gradient (Custom Colors)",  RGB_FUSION2_GPU_MODE_GRADIENT_MULTI);
-    add_multi_mode("Wave (Custom Colors)",      RGB_FUSION2_GPU_MODE_WAVE_MULTI);
-    add_multi_mode("Hidden Mode 0x09",          RGB_FUSION2_GPU_MODE_HIDDEN_09);
-    add_multi_mode("Hidden Mode 0x0A",          RGB_FUSION2_GPU_MODE_HIDDEN_0A);
-    add_multi_mode("Hidden Mode 0x0C",          RGB_FUSION2_GPU_MODE_HIDDEN_0C);
-    add_multi_mode("Hidden Mode 0x0D",          RGB_FUSION2_GPU_MODE_HIDDEN_0D);
-    add_multi_mode("Hidden Mode 0x0E",          RGB_FUSION2_GPU_MODE_HIDDEN_0E);
-    add_multi_mode("Hidden Mode 0x0F",          RGB_FUSION2_GPU_MODE_HIDDEN_0F);
-    add_multi_mode("Hidden Mode 0x10",          RGB_FUSION2_GPU_MODE_HIDDEN_10);
+    mode Dazzle;
+    Dazzle.name                     = "Dazzle";
+    Dazzle.value                    = RGB_FUSION2_GPU_MODE_TRICOLOR;
+    Dazzle.flags                    = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_MODE_SPECIFIC_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
+    Dazzle.speed_min                = RGB_FUSION2_GPU_SPEED_SLOWEST;
+    Dazzle.speed_max                = RGB_FUSION2_GPU_SPEED_FASTEST;
+    Dazzle.speed                    = RGB_FUSION2_GPU_SPEED_NORMAL;
+    Dazzle.color_mode               = MODE_COLORS_MODE_SPECIFIC;
+    Dazzle.colors_min               = 1;
+    Dazzle.colors_max               = 8;
+    Dazzle.colors.resize(2);
+    Dazzle.colors[0]                = ToRGBColor(255, 0, 0);
+    Dazzle.colors[1]                = ToRGBColor(0, 255, 0);
+    Dazzle.brightness_min           = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
+    Dazzle.brightness_max           = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
+    Dazzle.brightness               = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
+    modes.push_back(Dazzle);
 
     SetupZones();
 }
