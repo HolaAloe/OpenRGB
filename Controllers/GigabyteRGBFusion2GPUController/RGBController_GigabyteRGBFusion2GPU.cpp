@@ -83,7 +83,7 @@ RGBController_RGBFusion2GPU::RGBController_RGBFusion2GPU(RGBFusion2GPUController
     mode SpectrumCycle;
     SpectrumCycle.name              = "Color Cycle";
     SpectrumCycle.value             = RGB_FUSION2_GPU_MODE_COLOR_CYCLE;
-    SpectrumCycle.flags             = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS;;
+    SpectrumCycle.flags             = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS;
     SpectrumCycle.speed_min         = RGB_FUSION2_GPU_SPEED_SLOWEST;
     SpectrumCycle.speed_max         = RGB_FUSION2_GPU_SPEED_FASTEST;
     SpectrumCycle.speed             = RGB_FUSION2_GPU_SPEED_NORMAL;
@@ -119,37 +119,39 @@ RGBController_RGBFusion2GPU::RGBController_RGBFusion2GPU(RGBFusion2GPUController
     Wave.brightness                 = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
     modes.push_back(Wave);
 
-    mode Shift;
-    Shift.name                      = "Color Shift";
-    Shift.value                     = RGB_FUSION2_GPU_MODE_COLOR_SHIFT;
-    Shift.flags                     = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_MODE_SPECIFIC_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
-    Shift.speed_min                 = RGB_FUSION2_GPU_SPEED_SLOWEST;
-    Shift.speed_max                 = RGB_FUSION2_GPU_SPEED_FASTEST;
-    Shift.speed                     = RGB_FUSION2_GPU_SPEED_NORMAL;
-    Shift.color_mode                = MODE_COLORS_MODE_SPECIFIC;
-    Shift.colors_min                = 1;
-    Shift.colors_max                = 8;
-    Shift.colors.resize(8);
-    Shift.brightness_min            = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    Shift.brightness_max            = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    Shift.brightness                = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(Shift);
+    auto add_multi_mode = [&](const std::string& m_name, int m_value)
+    {
+        mode m;
+        m.name                      = m_name;
+        m.value                     = m_value;
+        m.flags                     = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_MODE_SPECIFIC_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
+        m.speed_min                 = RGB_FUSION2_GPU_SPEED_SLOWEST;
+        m.speed_max                 = RGB_FUSION2_GPU_SPEED_FASTEST;
+        m.speed                     = RGB_FUSION2_GPU_SPEED_NORMAL;
+        m.color_mode                = MODE_COLORS_MODE_SPECIFIC;
+        m.colors_min                = 1;
+        m.colors_max                = 8;
+        m.colors.resize(2);
+        m.colors[0]                 = ToRGBColor(255, 0, 0);
+        m.colors[1]                 = ToRGBColor(0, 255, 0);
+        m.brightness_min            = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
+        m.brightness_max            = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
+        m.brightness                = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
+        modes.push_back(m);
+    };
 
-    mode Tricolor;
-    Tricolor.name                   = "Tricolor";
-    Tricolor.value                  = RGB_FUSION2_GPU_MODE_TRICOLOR;
-    Tricolor.flags                  = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_MODE_SPECIFIC_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
-    Tricolor.speed_min              = RGB_FUSION2_GPU_SPEED_SLOWEST;
-    Tricolor.speed_max              = RGB_FUSION2_GPU_SPEED_FASTEST;
-    Tricolor.speed                  = RGB_FUSION2_GPU_SPEED_NORMAL;
-    Tricolor.color_mode             = MODE_COLORS_MODE_SPECIFIC;
-    Tricolor.colors_min             = 1;
-    Tricolor.colors_max             = 3;
-    Tricolor.colors.resize(3);
-    Tricolor.brightness_min         = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    Tricolor.brightness_max         = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    Tricolor.brightness             = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(Tricolor);
+    add_multi_mode("Color Shift",               RGB_FUSION2_GPU_MODE_COLOR_SHIFT);
+    add_multi_mode("Dazzle / Tricolor",         RGB_FUSION2_GPU_MODE_TRICOLOR);
+    add_multi_mode("Dazzle (Exact Count)",      RGB_FUSION2_GPU_MODE_TRICOLOR_EXACT);
+    add_multi_mode("Gradient (Custom Colors)",  RGB_FUSION2_GPU_MODE_GRADIENT_MULTI);
+    add_multi_mode("Wave (Custom Colors)",      RGB_FUSION2_GPU_MODE_WAVE_MULTI);
+    add_multi_mode("Hidden Mode 0x09",          RGB_FUSION2_GPU_MODE_HIDDEN_09);
+    add_multi_mode("Hidden Mode 0x0A",          RGB_FUSION2_GPU_MODE_HIDDEN_0A);
+    add_multi_mode("Hidden Mode 0x0C",          RGB_FUSION2_GPU_MODE_HIDDEN_0C);
+    add_multi_mode("Hidden Mode 0x0D",          RGB_FUSION2_GPU_MODE_HIDDEN_0D);
+    add_multi_mode("Hidden Mode 0x0E",          RGB_FUSION2_GPU_MODE_HIDDEN_0E);
+    add_multi_mode("Hidden Mode 0x0F",          RGB_FUSION2_GPU_MODE_HIDDEN_0F);
+    add_multi_mode("Hidden Mode 0x10",          RGB_FUSION2_GPU_MODE_HIDDEN_10);
 
     SetupZones();
 }
@@ -193,12 +195,16 @@ void RGBController_RGBFusion2GPU::SetupZones()
 
 void RGBController_RGBFusion2GPU::DeviceUpdateLEDs()
 {
-    fusion2_config zone_config;
+    fusion2_config zone_config = {};
 
     zone_config.brightness      = modes[active_mode].brightness;
     zone_config.speed           = modes[active_mode].speed;
     zone_config.direction       = modes[active_mode].direction;
     zone_config.numberOfColors  = (uint8_t)modes[active_mode].colors.size();
+    if(zone_config.numberOfColors > 8)
+    {
+        zone_config.numberOfColors = 8;
+    }
 
     for(uint8_t zone_idx = 0; zone_idx < RGB_FUSION_2_GPU_NUMBER_OF_ZONES; zone_idx++)
     {
