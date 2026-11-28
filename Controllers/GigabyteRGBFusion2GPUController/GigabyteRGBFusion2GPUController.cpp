@@ -158,28 +158,6 @@ void RGBFusion2GPUController::SetZone(uint8_t zone, uint8_t mode, fusion2_config
             SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_TRICOLOR, zone_config, 0x08);
             break;
 
-        case RGB_FUSION2_GPU_MODE_TRICOLOR_EXACT:
-            SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_TRICOLOR, zone_config, zone_config.numberOfColors);
-            break;
-
-        case RGB_FUSION2_GPU_MODE_GRADIENT_MULTI:
-            SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_GRADIENT, zone_config, zone_config.numberOfColors);
-            break;
-
-        case RGB_FUSION2_GPU_MODE_WAVE_MULTI:
-            SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_WAVE, zone_config, zone_config.numberOfColors);
-            break;
-
-        case RGB_FUSION2_GPU_MODE_HIDDEN_09:
-        case RGB_FUSION2_GPU_MODE_HIDDEN_0A:
-        case RGB_FUSION2_GPU_MODE_HIDDEN_0C:
-        case RGB_FUSION2_GPU_MODE_HIDDEN_0D:
-        case RGB_FUSION2_GPU_MODE_HIDDEN_0E:
-        case RGB_FUSION2_GPU_MODE_HIDDEN_0F:
-        case RGB_FUSION2_GPU_MODE_HIDDEN_10:
-            SendBankMode(bus, dev, zone, mode, zone_config, zone_config.numberOfColors);
-            break;
-
         default:
             LOG_TRACE("[%s] Mode %02d not found", "fusion2 gpu", mode);
             break;
