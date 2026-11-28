@@ -1,4 +1,4 @@
-name: Build OpenRGB Windows x64
+name: Build OpenRGB Windows x64 (Qt6)
 
 on:
   push:
@@ -12,15 +12,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Qt
+      - name: Install Qt 6.8.3
         uses: jurplel/install-qt-action@v4
         with:
-          version: '5.15.2'
-          arch: 'win64_msvc2019_64'
+          version: '6.8.3'
+          arch: 'win64_msvc2022_64'
+          modules: 'qt5compat'
           install-deps: 'false'
 
-      - name: Setup MSVC
+      - name: Setup MSVC 2022
         uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
 
       - name: Build OpenRGB
         shell: cmd
@@ -35,10 +38,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Get-ChildItem -Path "dependencies" -Recurse -Include "hidapi-hotplug.dll","libusb-1.0.dll","PawnIOLib.dll" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch "x86|MS32|Win32" } | Copy-Item -Destination "dist\" -Force
+          Get-ChildItem -Path "dependencies" -Recurse -Filter "*.bin" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "PawnIO" } | Copy-Item -Destination "dist\" -Force
           Get-ChildItem -Path "." -Filter "*.dll" -ErrorAction SilentlyContinue | Copy-Item -Destination "dist\" -Force
           Get-ChildItem -Path "release" -Filter "*.dll" -ErrorAction SilentlyContinue | Copy-Item -Destination "dist\" -Force
           Copy-Item -Path "release\OpenRGB.exe" -Destination "dist\" -Force
-          windeployqt --release --no-translations dist\OpenRGB.exe
+          windeployqt --release --no-translations --no-opengl-sw --no-compiler-runtime dist\OpenRGB.exe
           Get-ChildItem -Path "dist"
 
       - name: Upload Artifact
