@@ -14,18 +14,30 @@
 
 using namespace std::chrono_literals;
 
-static void SendMultiColorMode(i2c_smbus_interface* bus, rgb_fusion_dev_id dev, uint8_t zone, uint8_t mode, uint8_t speed, uint8_t brightness, uint8_t flag, RGBColor c0, RGBColor c1)
+static void SendBankMode(i2c_smbus_interface* bus, rgb_fusion_dev_id dev, uint8_t zone, uint8_t hw_mode, const fusion2_config& zone_config, uint8_t flag)
 {
-    uint8_t zone_pkt[8] = { RGB_FUSION2_GPU_REG_MODE, mode, speed, brightness, flag, (uint8_t)(zone + 1), 0x00, 0x00 };
+    uint8_t count = zone_config.numberOfColors;
+    if(count == 0) count = 1;
+    if(count > 8)  count = 8;
+
+    RGBColor tiled[8];
+    for(uint8_t i = 0; i < 8; i++)
+    {
+        tiled[i] = zone_config.colors[i % count];
+    }
+
+    uint8_t zone_pkt[8] = { RGB_FUSION2_GPU_REG_MODE, hw_mode, zone_config.speed, zone_config.brightness, flag, (uint8_t)(zone + 1), 0x00, 0x00 };
     bus->i2c_write_block(dev, sizeof(zone_pkt), zone_pkt);
 
-    uint8_t bank = (0xB0 + (zone * 4));
+    uint8_t bank = (uint8_t)(0xB0 + (zone * 4));
     for(uint8_t i = 0; i < 4; i++)
     {
+        RGBColor cA = tiled[i * 2];
+        RGBColor cB = tiled[i * 2 + 1];
         uint8_t pkt[8] = {
-            (uint8_t)(bank + i), mode,
-            (uint8_t)RGBGetRValue(c0), (uint8_t)RGBGetGValue(c0), (uint8_t)RGBGetBValue(c0),
-            (uint8_t)RGBGetRValue(c1), (uint8_t)RGBGetGValue(c1), (uint8_t)RGBGetBValue(c1)
+            (uint8_t)(bank + i), hw_mode,
+            (uint8_t)RGBGetRValue(cA), (uint8_t)RGBGetGValue(cA), (uint8_t)RGBGetBValue(cA),
+            (uint8_t)RGBGetRValue(cB), (uint8_t)RGBGetGValue(cB), (uint8_t)RGBGetBValue(cB)
         };
         bus->i2c_write_block(dev, sizeof(pkt), pkt);
     }
@@ -109,8 +121,6 @@ void RGBFusion2GPUController::SetMode(uint8_t zone, uint8_t mode, fusion2_config
 void RGBFusion2GPUController::SetZone(uint8_t zone, uint8_t mode, fusion2_config zone_config)
 {
     uint8_t mystery_flag = 0x00;
-    RGBColor red   = ToRGBColor(255, 0, 0);
-    RGBColor green = ToRGBColor(0, 255, 0);
 
     switch(mode)
     {
@@ -124,51 +134,50 @@ void RGBFusion2GPUController::SetZone(uint8_t zone, uint8_t mode, fusion2_config
             break;
 
         case RGB_FUSION2_GPU_MODE_COLOR_CYCLE:
-            // TEST: hidden mode 0x0C (Red + Green)
-            SendMultiColorMode(bus, dev, zone, 0x0C, zone_config.speed, zone_config.brightness, 0x02, red, green);
-            break;
-
-        case RGB_FUSION2_GPU_MODE_GRADIENT:
-            // TEST: Gradient (0x05) with Red + Green color bank
-            SendMultiColorMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_GRADIENT, zone_config.speed, zone_config.brightness, 0x08, red, green);
-            break;
-
-        case RGB_FUSION2_GPU_MODE_FLASHING:
-            // TEST: hidden mode 0x09 (Red + Green)
-            SendMultiColorMode(bus, dev, zone, 0x09, zone_config.speed, zone_config.brightness, 0x02, red, green);
-            break;
-
-        case RGB_FUSION2_GPU_MODE_DUAL_FLASHING:
-            // TEST: hidden mode 0x0A (Red + Green)
-            SendMultiColorMode(bus, dev, zone, 0x0A, zone_config.speed, zone_config.brightness, 0x02, red, green);
-            break;
-
-        case RGB_FUSION2_GPU_MODE_WAVE:
-            // TEST: Wave (0x07) with Red + Green color bank
-            SendMultiColorMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_WAVE, zone_config.speed, zone_config.brightness, 0x02, red, green);
-            break;
-
-        case RGB_FUSION2_GPU_MODE_COLOR_SHIFT:
             {
-                mystery_flag = zone_config.numberOfColors;
                 uint8_t zone_pkt[8] = { RGB_FUSION2_GPU_REG_MODE, mode, zone_config.speed, zone_config.brightness, mystery_flag, (uint8_t)(zone + 1), 0x00, 0x00 };
                 bus->i2c_write_block(dev, sizeof(zone_pkt), zone_pkt);
-
-                uint8_t bank = (0xB0 + (zone * 4));
-                uint8_t zone_pktA[8] = { (uint8_t)bank, mode, (uint8_t)RGBGetRValue(zone_config.colors[0]), (uint8_t)RGBGetGValue(zone_config.colors[0]), (uint8_t)RGBGetBValue(zone_config.colors[0]), (uint8_t)RGBGetRValue(zone_config.colors[1]), (uint8_t)RGBGetGValue(zone_config.colors[1]), (uint8_t)RGBGetBValue(zone_config.colors[1]) };
-                bus->i2c_write_block(dev, sizeof(zone_pktA), zone_pktA);
-                uint8_t zone_pktB[8] = { (uint8_t)(bank + 1), mode, (uint8_t)RGBGetRValue(zone_config.colors[2]), (uint8_t)RGBGetGValue(zone_config.colors[2]), (uint8_t)RGBGetBValue(zone_config.colors[2]), (uint8_t)RGBGetRValue(zone_config.colors[3]), (uint8_t)RGBGetGValue(zone_config.colors[3]), (uint8_t)RGBGetBValue(zone_config.colors[3]) };
-                bus->i2c_write_block(dev, sizeof(zone_pktB), zone_pktB);
-                uint8_t zone_pktC[8] = { (uint8_t)(bank + 2), mode, (uint8_t)RGBGetRValue(zone_config.colors[4]), (uint8_t)RGBGetGValue(zone_config.colors[4]), (uint8_t)RGBGetBValue(zone_config.colors[4]), (uint8_t)RGBGetRValue(zone_config.colors[5]), (uint8_t)RGBGetGValue(zone_config.colors[5]), (uint8_t)RGBGetBValue(zone_config.colors[5]) };
-                bus->i2c_write_block(dev, sizeof(zone_pktC), zone_pktC);
-                uint8_t zone_pktD[8] = { (uint8_t)(bank + 3), mode, (uint8_t)RGBGetRValue(zone_config.colors[6]), (uint8_t)RGBGetGValue(zone_config.colors[6]), (uint8_t)RGBGetBValue(zone_config.colors[6]), (uint8_t)RGBGetRValue(zone_config.colors[7]), (uint8_t)RGBGetGValue(zone_config.colors[7]), (uint8_t)RGBGetBValue(zone_config.colors[7]) };
-                bus->i2c_write_block(dev, sizeof(zone_pktD), zone_pktD);
             }
             break;
 
+        case RGB_FUSION2_GPU_MODE_GRADIENT:
+            SetMode(zone, mode, zone_config, 0x08);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_FLASHING:
+        case RGB_FUSION2_GPU_MODE_DUAL_FLASHING:
+        case RGB_FUSION2_GPU_MODE_WAVE:
+            SetMode(zone, mode, zone_config, mystery_flag);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_COLOR_SHIFT:
+            SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_COLOR_SHIFT, zone_config, zone_config.numberOfColors);
+            break;
+
         case RGB_FUSION2_GPU_MODE_TRICOLOR:
-            // FIXED: no black gaps — fills all 8 slots with Color 0 & Color 1 (or Red/Green)
-            SendMultiColorMode(bus, dev, zone, mode, zone_config.speed, zone_config.brightness, 0x08, zone_config.colors[0], zone_config.colors[1]);
+            SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_TRICOLOR, zone_config, 0x08);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_TRICOLOR_EXACT:
+            SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_TRICOLOR, zone_config, zone_config.numberOfColors);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_GRADIENT_MULTI:
+            SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_GRADIENT, zone_config, zone_config.numberOfColors);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_WAVE_MULTI:
+            SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_WAVE, zone_config, zone_config.numberOfColors);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_HIDDEN_09:
+        case RGB_FUSION2_GPU_MODE_HIDDEN_0A:
+        case RGB_FUSION2_GPU_MODE_HIDDEN_0C:
+        case RGB_FUSION2_GPU_MODE_HIDDEN_0D:
+        case RGB_FUSION2_GPU_MODE_HIDDEN_0E:
+        case RGB_FUSION2_GPU_MODE_HIDDEN_0F:
+        case RGB_FUSION2_GPU_MODE_HIDDEN_10:
+            SendBankMode(bus, dev, zone, mode, zone_config, zone_config.numberOfColors);
             break;
 
         default:
