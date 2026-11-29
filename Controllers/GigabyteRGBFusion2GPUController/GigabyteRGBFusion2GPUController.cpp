@@ -1,251 +1,144 @@
 /*---------------------------------------------------------*\
-| RGBController_GigabyteRGBFusion2GPU.cpp                   |
+| GigabyteRGBFusion2GPUController.cpp                       |
 |                                                           |
-|   RGBController for Gigabyte Aorus RGB Fusion 2 GPU       |
+|   Driver for Gigabyte Aorus RGB Fusion 2 GPU              |
 |                                                           |
 |   This file is part of the OpenRGB project                |
 |   SPDX-License-Identifier: GPL-2.0-or-later               |
 \*---------------------------------------------------------*/
 
-#include "RGBController_GigabyteRGBFusion2GPU.h"
+#include <chrono>
+#include <thread>
+#include "GigabyteRGBFusion2GPUController.h"
 #include "LogManager.h"
 
-/**------------------------------------------------------------------*\
-    @name Gigabyte Fusion 2 GPU
-    @category GPU
-    @type I2C
-    @save :white_check_mark:
-    @direct :white_check_mark:
-    @effects :white_check_mark:
-    @detectors DetectGigabyteRGBFusion2GPUControllers
-    @comment
-\*-------------------------------------------------------------------*/
+using namespace std::chrono_literals;
 
-RGBController_RGBFusion2GPU::RGBController_RGBFusion2GPU(RGBFusion2GPUController* controller_ptr)
+static void SendBankMode(i2c_smbus_interface* bus, rgb_fusion_dev_id dev, uint8_t zone, uint8_t hw_mode, const fusion2_config& zone_config, uint8_t flag)
 {
-    controller                      = controller_ptr;
+    uint8_t count = zone_config.numberOfColors;
+    if(count == 0) count = 1;
+    if(count > 8)  count = 8;
 
-    name                            = controller->GetDeviceName();
-    vendor                          = "Gigabyte";
-    description                     = "Gigabyte RGB Fusion 2 GPU Device";
-    location                        = controller->GetDeviceLocation();
-    type                            = DEVICE_TYPE_GPU;
-
-    mode Direct;
-    Direct.name                     = "Direct";
-    Direct.value                    = RGB_FUSION2_GPU_MODE_STATIC;
-    Direct.flags                    = MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
-    Direct.color_mode               = MODE_COLORS_PER_LED;
-    Direct.brightness_min           = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    Direct.brightness_max           = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    Direct.brightness               = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(Direct);
-
-    mode Breathing;
-    Breathing.name                  = "Pulse";
-    Breathing.value                 = RGB_FUSION2_GPU_MODE_BREATHING;
-    Breathing.flags                 = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_MANUAL_SAVE;
-    Breathing.speed_min             = RGB_FUSION2_GPU_SPEED_SLOWEST;
-    Breathing.speed_max             = RGB_FUSION2_GPU_SPEED_FASTEST;
-    Breathing.speed                 = RGB_FUSION2_GPU_SPEED_NORMAL;
-    Breathing.color_mode            = MODE_COLORS_PER_LED;
-    Breathing.brightness_min        = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    Breathing.brightness_max        = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    Breathing.brightness            = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(Breathing);
-
-    mode Flashing;
-    Flashing.name                   = "Flash";
-    Flashing.value                  = RGB_FUSION2_GPU_MODE_FLASHING;
-    Flashing.flags                  = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
-    Flashing.speed_min              = RGB_FUSION2_GPU_SPEED_SLOWEST;
-    Flashing.speed_max              = RGB_FUSION2_GPU_SPEED_FASTEST;
-    Flashing.speed                  = RGB_FUSION2_GPU_SPEED_NORMAL;
-    Flashing.color_mode             = MODE_COLORS_PER_LED;
-    Flashing.brightness_min         = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    Flashing.brightness_max         = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    Flashing.brightness             = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(Flashing);
-
-    mode DualFlashing;
-    DualFlashing.name               = "Double Flash";
-    DualFlashing.value              = RGB_FUSION2_GPU_MODE_DUAL_FLASHING;
-    DualFlashing.flags              = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
-    DualFlashing.speed_min          = RGB_FUSION2_GPU_SPEED_SLOWEST;
-    DualFlashing.speed_max          = RGB_FUSION2_GPU_SPEED_FASTEST;
-    DualFlashing.speed              = RGB_FUSION2_GPU_SPEED_NORMAL;
-    DualFlashing.color_mode         = MODE_COLORS_PER_LED;
-    DualFlashing.brightness_min     = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    DualFlashing.brightness_max     = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    DualFlashing.brightness         = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(DualFlashing);
-
-    mode SpectrumCycle;
-    SpectrumCycle.name              = "Color Cycle";
-    SpectrumCycle.value             = RGB_FUSION2_GPU_MODE_COLOR_CYCLE;
-    SpectrumCycle.flags             = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS;
-    SpectrumCycle.speed_min         = RGB_FUSION2_GPU_SPEED_SLOWEST;
-    SpectrumCycle.speed_max         = RGB_FUSION2_GPU_SPEED_FASTEST;
-    SpectrumCycle.speed             = RGB_FUSION2_GPU_SPEED_NORMAL;
-    SpectrumCycle.color_mode        = MODE_COLORS_NONE;
-    SpectrumCycle.brightness_min    = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    SpectrumCycle.brightness_max    = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    SpectrumCycle.brightness        = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(SpectrumCycle);
-
-    mode Gradient;
-    Gradient.name                   = "Gradient";
-    Gradient.value                  = RGB_FUSION2_GPU_MODE_GRADIENT;
-    Gradient.flags                  = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
-    Gradient.speed_min              = RGB_FUSION2_GPU_SPEED_SLOWEST;
-    Gradient.speed_max              = RGB_FUSION2_GPU_SPEED_FASTEST;
-    Gradient.speed                  = RGB_FUSION2_GPU_SPEED_NORMAL;
-    Gradient.color_mode             = MODE_COLORS_PER_LED;
-    Gradient.brightness_min         = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    Gradient.brightness_max         = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    Gradient.brightness             = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(Gradient);
-
-    mode Wave;
-    Wave.name                       = "Wave";
-    Wave.value                      = RGB_FUSION2_GPU_MODE_WAVE;
-    Wave.flags                      = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
-    Wave.speed_min                  = RGB_FUSION2_GPU_SPEED_SLOWEST;
-    Wave.speed_max                  = RGB_FUSION2_GPU_SPEED_FASTEST;
-    Wave.speed                      = RGB_FUSION2_GPU_SPEED_NORMAL;
-    Wave.color_mode                 = MODE_COLORS_NONE;
-    Wave.brightness_min             = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    Wave.brightness_max             = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    Wave.brightness                 = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(Wave);
-
-    mode Shift;
-    Shift.name                      = "Color Shift";
-    Shift.value                     = RGB_FUSION2_GPU_MODE_COLOR_SHIFT;
-    Shift.flags                     = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_MODE_SPECIFIC_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
-    Shift.speed_min                 = RGB_FUSION2_GPU_SPEED_SLOWEST;
-    Shift.speed_max                 = RGB_FUSION2_GPU_SPEED_FASTEST;
-    Shift.speed                     = RGB_FUSION2_GPU_SPEED_NORMAL;
-    Shift.color_mode                = MODE_COLORS_MODE_SPECIFIC;
-    Shift.colors_min                = 1;
-    Shift.colors_max                = 8;
-    Shift.colors.resize(2);
-    Shift.colors[0]                 = ToRGBColor(255, 0, 0);
-    Shift.colors[1]                 = ToRGBColor(0, 255, 0);
-    Shift.brightness_min            = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    Shift.brightness_max            = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    Shift.brightness                = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(Shift);
-
-    mode Dazzle;
-    Dazzle.name                     = "Dazzle";
-    Dazzle.value                    = RGB_FUSION2_GPU_MODE_TRICOLOR;
-    Dazzle.flags                    = MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_MODE_SPECIFIC_COLOR | MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_MANUAL_SAVE;
-    Dazzle.speed_min                = RGB_FUSION2_GPU_SPEED_SLOWEST;
-    Dazzle.speed_max                = RGB_FUSION2_GPU_SPEED_FASTEST;
-    Dazzle.speed                    = RGB_FUSION2_GPU_SPEED_NORMAL;
-    Dazzle.color_mode               = MODE_COLORS_MODE_SPECIFIC;
-    Dazzle.colors_min               = 1;
-    Dazzle.colors_max               = 8;
-    Dazzle.colors.resize(2);
-    Dazzle.colors[0]                = ToRGBColor(255, 0, 0);
-    Dazzle.colors[1]                = ToRGBColor(0, 255, 0);
-    Dazzle.brightness_min           = RGB_FUSION2_GPU_BRIGHTNESS_MIN;
-    Dazzle.brightness_max           = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    Dazzle.brightness               = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
-    modes.push_back(Dazzle);
-
-    SetupZones();
-}
-
-RGBController_RGBFusion2GPU::~RGBController_RGBFusion2GPU()
-{
-    Shutdown();
-
-    delete controller;
-}
-
-void RGBController_RGBFusion2GPU::SetupZones()
-{
-    static const char* zone_names[RGB_FUSION_2_GPU_NUMBER_OF_ZONES] =
+    RGBColor tiled[8];
+    for(uint8_t i = 0; i < 8; i++)
     {
-        "Fan 1",
-        "Fan 2",
-        "Fan 3",
-        "AORUS Logo"
+        tiled[i] = zone_config.colors[i % count];
+    }
+
+    uint8_t zone_pkt[8] = { RGB_FUSION2_GPU_REG_MODE, hw_mode, zone_config.speed, zone_config.brightness, flag, (uint8_t)(zone + 1), 0x00, 0x00 };
+    bus->i2c_write_block(dev, sizeof(zone_pkt), zone_pkt);
+
+    uint8_t bank = (uint8_t)(0xB0 + (zone * 4));
+    for(uint8_t i = 0; i < 4; i++)
+    {
+        RGBColor cA = tiled[i * 2];
+        RGBColor cB = tiled[i * 2 + 1];
+        uint8_t pkt[8] = {
+            (uint8_t)(bank + i), hw_mode,
+            (uint8_t)RGBGetRValue(cA), (uint8_t)RGBGetGValue(cA), (uint8_t)RGBGetBValue(cA),
+            (uint8_t)RGBGetRValue(cB), (uint8_t)RGBGetGValue(cB), (uint8_t)RGBGetBValue(cB)
+        };
+        bus->i2c_write_block(dev, sizeof(pkt), pkt);
+    }
+}
+
+RGBFusion2GPUController::RGBFusion2GPUController(i2c_smbus_interface* bus, rgb_fusion_dev_id dev, std::string dev_name)
+{
+    this->bus   = bus;
+    this->dev   = dev;
+    this->name  = dev_name;
+}
+
+RGBFusion2GPUController::~RGBFusion2GPUController()
+{
+
+}
+
+std::string RGBFusion2GPUController::GetDeviceLocation()
+{
+    std::string return_string(bus->info.device_name);
+    char addr[5];
+    snprintf(addr, 5, "0x%02X", dev);
+    return_string.append(", address ");
+    return_string.append(addr);
+    return("I2C: " + return_string);
+}
+
+std::string RGBFusion2GPUController::GetDeviceName()
+{
+    return(name);
+}
+
+void RGBFusion2GPUController::SaveConfig()
+{
+    uint8_t data_pkt[8] = { 0xAA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+    bus->i2c_write_block(dev, sizeof(data_pkt), data_pkt);
+}
+
+void RGBFusion2GPUController::SetMode(uint8_t zone, uint8_t mode, fusion2_config zone_config, uint8_t mystery_flag)
+{
+    if(zone < 4)
+    {
+        this->zone_color[zone] = zone_config.colors[0];
+    }
+
+    uint8_t zone_pkt[8] = { RGB_FUSION2_GPU_REG_MODE, mode, zone_config.speed, zone_config.brightness, mystery_flag, (uint8_t)(zone + 1), 0x00, 0x00 };
+    bus->i2c_write_block(dev, sizeof(zone_pkt), zone_pkt);
+
+    uint8_t zone_pkt2[8] = {
+        RGB_FUSION2_GPU_REG_COLOR,
+        (uint8_t)RGBGetRValue(zone_config.colors[0]),
+        (uint8_t)RGBGetGValue(zone_config.colors[0]),
+        (uint8_t)RGBGetBValue(zone_config.colors[0]),
+        (uint8_t)(zone + 1),
+        0x00, 0x00, 0x00
     };
-
-    for(uint8_t zone_idx = 0; zone_idx < RGB_FUSION_2_GPU_NUMBER_OF_ZONES; zone_idx++)
-    {
-        zone new_zone;
-        led  new_led;
-
-        new_zone.name          = zone_names[zone_idx];
-        new_zone.type          = ZONE_TYPE_SINGLE;
-        new_zone.leds_min      = 1;
-        new_zone.leds_max      = 1;
-        new_zone.leds_count    = 1;
-
-        new_led.name           = new_zone.name;
-
-        leds.push_back(new_led);
-        zones.push_back(new_zone);
-    }
-
-    SetupColors();
+    bus->i2c_write_block(dev, sizeof(zone_pkt2), zone_pkt2);
 }
 
-void RGBController_RGBFusion2GPU::DeviceUpdateLEDs()
+void RGBFusion2GPUController::SetZone(uint8_t zone, uint8_t mode, fusion2_config zone_config)
 {
-    for(int zone_idx = 0; zone_idx < RGB_FUSION_2_GPU_NUMBER_OF_ZONES; zone_idx++)
+    uint8_t mystery_flag = 0x00;
+
+    switch(mode)
     {
-        DeviceUpdateZoneLEDs(zone_idx);
+        case RGB_FUSION2_GPU_MODE_STATIC:
+            SetMode(zone, mode, zone_config, mystery_flag);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_BREATHING:
+            zone_config.brightness = RGB_FUSION2_GPU_BRIGHTNESS_MAX;
+            SetMode(zone, mode, zone_config, mystery_flag);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_COLOR_CYCLE:
+            {
+                uint8_t zone_pkt[8] = { RGB_FUSION2_GPU_REG_MODE, mode, zone_config.speed, zone_config.brightness, mystery_flag, (uint8_t)(zone + 1), 0x00, 0x00 };
+                bus->i2c_write_block(dev, sizeof(zone_pkt), zone_pkt);
+            }
+            break;
+
+        case RGB_FUSION2_GPU_MODE_GRADIENT:
+            SetMode(zone, mode, zone_config, 0x08);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_FLASHING:
+        case RGB_FUSION2_GPU_MODE_DUAL_FLASHING:
+        case RGB_FUSION2_GPU_MODE_WAVE:
+            SetMode(zone, mode, zone_config, mystery_flag);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_COLOR_SHIFT:
+            SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_COLOR_SHIFT, zone_config, zone_config.numberOfColors);
+            break;
+
+        case RGB_FUSION2_GPU_MODE_TRICOLOR:
+            SendBankMode(bus, dev, zone, RGB_FUSION2_GPU_MODE_TRICOLOR, zone_config, 0x08);
+            break;
+
+        default:
+            LOG_TRACE("[%s] Mode %02d not found", "fusion2 gpu", mode);
+            break;
     }
-}
-
-void RGBController_RGBFusion2GPU::DeviceUpdateZoneLEDs(int zone)
-{
-    if(zone < 0 || zone >= RGB_FUSION_2_GPU_NUMBER_OF_ZONES)
-    {
-        return;
-    }
-
-    fusion2_config zone_config = {};
-
-    zone_config.brightness      = modes[active_mode].brightness;
-    zone_config.speed           = modes[active_mode].speed;
-    zone_config.direction       = modes[active_mode].direction;
-    zone_config.numberOfColors  = (uint8_t)modes[active_mode].colors.size();
-    if(zone_config.numberOfColors > 8)
-    {
-        zone_config.numberOfColors = 8;
-    }
-
-    zone_config.colors[0] = colors[zone];
-
-    if (modes[active_mode].color_mode == MODE_COLORS_MODE_SPECIFIC)
-    {
-        for (uint8_t i = 0; i < zone_config.numberOfColors; i++)
-        {
-            zone_config.colors[i] = modes[active_mode].colors[i];
-        }
-    }
-
-    controller->SetZone((uint8_t)zone, modes[active_mode].value, zone_config);
-}
-
-void RGBController_RGBFusion2GPU::DeviceUpdateSingleLED(int led)
-{
-    DeviceUpdateZoneLEDs(led);
-}
-
-void RGBController_RGBFusion2GPU::DeviceUpdateMode()
-{
-    LOG_TRACE("[%s] Switching to mode %s @ brightness %d and speed %d", name.c_str(), modes[active_mode].name.c_str(), modes[active_mode].brightness, modes[active_mode].speed);
-    DeviceUpdateLEDs();
-}
-
-void RGBController_RGBFusion2GPU::DeviceSaveMode()
-{
-    controller->SaveConfig();
 }
